@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TriCouncil Desktop — Claude Code × Codex × Antigravity</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090d16;
+      --panel: #111827;
+      --card: #0f172a;
+      --card-hi: #141f38;
+      --border: #1f2937;
+      --border-hi: #334155;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --claude: #f59e0b;
+      --codex: #22c55e;
+      --agy: #818cf8;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Microsoft YaHei", "PingFang SC", Inter, system-ui, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .shell {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      height: 100vh;
+    }
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 14px;
+      gap: 12px;
+      overflow: hidden;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 2px;
+    }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--claude), var(--codex), var(--agy));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #090d16;
+      font-size: 15px;
+    }
+    .brand h1 { margin: 0; font-size: 15px; letter-spacing: 0.3px; }
+    .brand small { color: var(--muted); font-size: 11px; }
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .history-item {
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .history-item:hover { background: #1e293b; }
+    .history-item.active { background: #172554; border-color: #2563eb; }
+    .history-title { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .history-meta { font-size: 11px; color: var(--muted); margin-top: 3px; display: flex; justify-content: space-between; }
+
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 20px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(17, 24, 39, 0.85);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1px solid var(--border-hi);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; }
+    .dot.cli { background: var(--codex); }
+    .dot.api { background: var(--accent); }
+    .dot.mock { background: var(--claude); }
+    .dot.off { background: #475569; }
+
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .composer {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    input, textarea, select {
+      background: #020617;
+      color: var(--text);
+      border: 1px solid var(--border-hi);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 13px;
+    }
+    textarea { width: 100%; min-height: 92px; resize: vertical; line-height: 1.5; }
+    .btn {
+      background: var(--accent);
+      color: #082f49;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn.secondary { background: #1e293b; color: var(--text); font-weight: 600; }
+    .btn.small { padding: 5px 10px; font-size: 12px; }
+
+    .stagebar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+    }
+    .stage {
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .stage.active { border-color: var(--accent); color: var(--accent); background: #0c4a6e33; }
+    .stage.done { border-color: var(--codex); color: var(--codex); }
+
+    .decision-card {
+      background: linear-gradient(180deg, #131c36, #0f172a);
+      border: 1px solid #38bdf866;
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .decision-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 10px;
+    }
+    .tabs { display: flex; gap: 8px; }
+    .tab {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab.active { background: #1e293b; color: var(--text); border-color: var(--accent); }
+
+    .arena {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 1100px) { .arena { grid-template-columns: 1fr; } }
+
+    .agent-col {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .agent-col.claude { border-top: 3px solid var(--claude); }
+    .agent-col.codex { border-top: 3px solid var(--codex); }
+    .agent-col.antigravity { border-top: 3px solid var(--agy); }
+    .agent-head {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card-hi);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .agent-body {
+      padding: 12px 14px;
+      font-size: 13px;
+      line-height: 1.6;
+      overflow-x: auto;
+      max-height: 520px;
+      overflow-y: auto;
+    }
+
+    .md h2, .md h3, .md h4 { margin: 10px 0 6px; color: #f8fafc; }
+    .md p { margin: 6px 0; }
+    .md ul, .md ol { margin: 6px 0; padding-left: 18px; }
+    .md li { margin: 3px 0; }
+    .md code {
+      background: #1e293b;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: Consolas, "JetBrains Mono", monospace;
+      font-size: 12px;
+    }
+    .md pre {
+      background: #020617;
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+    .md pre code { background: transparent; padding: 0; }
+    .md blockquote {
+      margin: 8px 0;
+      padding: 6px 12px;
+      border-left: 3px solid var(--accent);
+      background: #0c4a6e22;
+      color: #cbd5e1;
+    }
+
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      display: none;
+      justify-content: flex-end;
+      z-index: 100;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      width: min(560px, 95vw);
+      height: 100vh;
+      background: var(--panel);
+      border-left: 1px solid var(--border-hi);
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .cfg-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: grid;
+      gap: 8px;
+    }
+    label.field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">TC</div>
+        <div>
+          <h1>TriCouncil Desktop</h1>
+          <small>Claude × Codex × Antigravity</small>
+        </div>
+      </div>
+      <button class="btn" id="btnNewRun">+ 新建三方圆桌</button>
+      <div class="muted" style="margin-top:4px;">历史圆桌记录</div>
+      <div class="history-list" id="historyList"></div>
+      <button class="btn secondary" id="btnOpenSettings">⚙️ Agent 接入设置</button>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="pills" id="agentPills"></div>
+        <div class="row">
+          <button class="btn secondary small" id="btnExportMd" style="display:none;">⬇️ 导出 Markdown</button>
+          <button class="btn secondary small" id="btnTopSettings">⚙️ 设置</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <section class="composer">
+          <div class="row">
+            <input id="taskTitle" style="flex:1; min-width:220px;" placeholder="任务标题（例如：设计高并发 Agent 沙箱调度方案）" />
+            <select id="strategy">
+              <option value="optimal_council">3 轮最优融合（盲写 → 红队互审 → 裁判最优解）</option>
+              <option value="multi_proposals">1 轮多方案赛马（三家并行输出独立方案）</option>
+            </select>
+            <select id="judgeId" title="第 3 轮裁判">
+              <option value="antigravity">裁判：Antigravity</option>
+              <option value="claude">裁判：Claude Code</option>
+              <option value="codex">裁判：OpenAI Codex</option>
+            </select>
+          </div>
+          <textarea id="taskPrompt" placeholder="输入你的需求、架构问题或代码改造 Spec（可以直接粘贴 EXECUTION_SPEC.md 的核心章节）..."></textarea>
+          <div class="row">
+            <input id="workdir" style="flex:1; min-width:240px;" placeholder="工作目录（可选，供 CLI / Git Worktree 使用）" />
+            <input id="verifyCmd" style="width:220px;" placeholder="验证命令（可选，如 pytest -q）" />
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;">
+              <input type="checkbox" id="useWorktree" style="width:auto;" /> Git Worktree 隔离
+            </label>
+            <button class="btn" id="btnStart">🚀 启动三方圆桌</button>
+          </div>
+        </section>
+
+        <div class="stagebar" id="stagebar" style="display:none;">
+          <span class="stage" id="st1">Round 1 独立盲写</span>
+          <span class="muted">→</span>
+          <span class="stage" id="st2">Round 2 交叉红队互审</span>
+          <span class="muted">→</span>
+          <span class="stage" id="st3">Round 3 裁判融合最优解</span>
+          <span class="muted" id="runMeta" style="margin-left:auto;"></span>
+        </div>
+
+        <section class="decision-card" id="decisionCard" style="display:none;">
+          <div class="decision-header">
+            <strong style="font-size:15px;color:#38bdf8;">🏆 最终裁决与最优融合方案</strong>
+            <div class="row">
+              <span class="muted" id="decisionMeta"></span>
+              <button class="btn secondary small" id="btnCopyDecision">📋 复制最优方案</button>
+            </div>
+          </div>
+          <div class="md" id="decisionBody"></div>
+        </section>
+
+        <div class="row" id="viewTabs" style="display:none; justify-content:space-between;">
+          <div class="tabs">
+            <button class="tab active" data-tab="round1">Round 1：三方独立方案</button>
+            <button class="tab" data-tab="round2">Round 2：交叉红队互审</button>
+            <button class="tab" data-tab="verify" id="tabVerify" style="display:none;">确定性验证输出</button>
+          </div>
+          <span class="muted" id="archiveHint"></span>
+        </div>
+
+        <section class="arena" id="arena"></section>
+        <section class="card md" id="verifyBox" style="display:none;"></section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Settings Drawer -->
+  <div class="drawer-backdrop" id="settingsDrawer">
+    <div class="drawer">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;">⚙️ Agent 接入配置（自动保存到 .data/config.json）</h3>
+        <button class="btn secondary small" id="btnCloseSettings">关闭</button>
+      </div>
+      <div class="muted">
+        每个 Agent 可独立选择：<strong>CLI</strong>（调用本地命令行）、<strong>API</strong>（OpenAI 兼容接口）或 <strong>Mock</strong>（演示模式）。
+      </div>
+      <div id="settingsBody" style="display:grid;gap:12px;"></div>
+      <div class="row" style="justify-content:flex-end;">
+        <button class="btn" id="btnSaveSettings">💾 保存配置</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let appConfig = null;
+    let detectedEnv = {};
+    let currentRun = null;
+    let activeTab = "round1";
+    let eventSource = null;
+
+    function esc(s) {
+      return String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function renderMd(md) {
+      if (!md) return '<span class="muted">等待输出...</span>';
+      let text = esc(md);
+      text = text.replace(/```(\w*)\n([\s\S]*?)```/g, (_, _lang, code) => `<pre><code>${code}</code></pre>`);
+      text = text.replace(/^#### (.+)$/gm, "<h4>$1</h4>");
+      text = text.replace(/^### (.+)$/gm, "<h3>$1</h3>");
+      text = text.replace(/^## (.+)$/gm, "<h2>$1</h2>");
+      text = text.replace(/^&gt; (.+)$/gm, "<blockquote>$1</blockquote>");
+      text = text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+      text = text.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+      text = text.replace(/^- (.+)$/gm, "<li>$1</li>");
+      text = text.replace(/(<li>[\s\S]*?<\/li>)/g, "<ul>$1</ul>").replace(/<\/ul>\s*<ul>/g, "");
+      text = text.replace(/\n{2,}/g, "</p><p>");
+      return `<p>${text}</p>`;
+    }
+
+    async function fetchJson(url, opts) {
+      const res = await fetch(url, opts);
+      if (!res.ok) throw new Error(await res.text());
+      return res.json();
+    }
+
+    async function init() {
+      const env = await fetchJson("/api/env");
+      detectedEnv = env.detected;
+      appConfig = env.config;
+      document.getElementById("workdir").value = appConfig.default_workdir || "";
+      document.getElementById("judgeId").value = appConfig.default_judge || "antigravity";
+      renderPills();
+      await loadHistory();
+    }
+
+    function renderPills() {
+      const box = document.getElementById("agentPills");
+      box.innerHTML = "";
+      for (const id of ["claude", "codex", "antigravity"]) {
+        const a = appConfig.agents[id];
+        if (!a) continue;
+        const det = detectedEnv[id];
+        const cls = !a.enabled ? "off" : a.mode;
+        const tip = det && det.installed ? `已检测本地 CLI: ${det.path}` : "未检测到本地 CLI（可切 API 或 Mock）";
+        const el = document.createElement("span");
+        el.className = "pill";
+        el.title = tip;
+        el.innerHTML = `<span class="dot ${cls}"></span><strong>${esc(a.name)}</strong><span class="muted">${a.enabled ? a.mode.toUpperCase() : "OFF"}</span>`;
+        box.appendChild(el);
+      }
+    }
+
+    async function loadHistory() {
+      const data = await fetchJson("/api/runs");
+      const list = document.getElementById("historyList");
+      list.innerHTML = "";
+      if (!data.runs.length) {
+        list.innerHTML = '<div class="muted" style="padding:8px;">暂无历史记录，点上方启动第一次圆桌</div>';
+        return;
+      }
+      for (const r of data.runs) {
+        const btn = document.createElement("button");
+        btn.className = "history-item" + (currentRun && currentRun.run_id === r.run_id ? " active" : "");
+        btn.innerHTML = `
+          <div class="history-title">${esc(r.task_title)}</div>
+          <div class="history-meta"><span>${r.strategy === "optimal_council" ? "3轮最优" : "多方案"}</span><span>${r.status}</span></div>
+        `;
+        btn.onclick = () => openRun(r.run_id);
+        list.appendChild(btn);
+      }
+    }
+
+    async function openRun(runId) {
+      if (eventSource) { eventSource.close(); eventSource = null; }
+      const data = await fetchJson(`/api/runs/${runId}`);
+      currentRun = data.run;
+      document.getElementById("taskTitle").value = currentRun.task_title;
+      document.getElementById("taskPrompt").value = currentRun.prompt;
+      document.getElementById("strategy").value = currentRun.strategy;
+      renderRun();
+      await loadHistory();
+      if (currentRun.status === "RUNNING") {
+        attachStream(runId, currentRun.events.length);
+      }
+    }
+
+    function renderRun() {
+      if (!currentRun) return;
+      document.getElementById("stagebar").style.display = "flex";
+      document.getElementById("viewTabs").style.display = "flex";
+      document.getElementById("btnExportMd").style.display = "inline-flex";
+      document.getElementById("archiveHint").textContent = currentRun.archive_dir ? `归档目录：${currentRun.archive_dir}` : "";
+      document.getElementById("runMeta").textContent = `${currentRun.run_id} · ${currentRun.status}`;
+
+      const hasR1 = Object.keys(currentRun.proposals || {}).length > 0;
+      const hasR2 = Object.keys(currentRun.critiques || {}).length > 0;
+      const hasR3 = !!currentRun.final_decision;
+
+      setStage("st1", hasR1 ? "done" : "active");
+      setStage("st2", currentRun.strategy === "multi_proposals" ? "" : (hasR2 ? "done" : (hasR1 ? "active" : "")));
+      setStage("st3", currentRun.strategy === "multi_proposals" ? "" : (hasR3 ? "done" : (hasR2 ? "active" : "")));
+
+      const decCard = document.getElementById("decisionCard");
+      if (hasR3) {
+        decCard.style.display = "block";
+        document.getElementById("decisionMeta").textContent =
+          `裁判：${currentRun.final_decision.agent_name} (${currentRun.final_decision.mode} · ${currentRun.final_decision.duration_ms}ms)`;
+        document.getElementById("decisionBody").innerHTML = renderMd(
+          currentRun.final_decision.content || currentRun.final_decision.error
+        );
+      } else {
+        decCard.style.display = "none";
+      }
+
+      document.getElementById("tabVerify").style.display = currentRun.verify_output ? "inline-block" : "none";
+
+      const arena = document.getElementById("arena");
+      const verifyBox = document.getElementById("verifyBox");
+      if (activeTab === "verify") {
+        arena.style.display = "none";
+        verifyBox.style.display = "block";
+        verifyBox.innerHTML = `<pre><code>${esc(currentRun.verify_output)}</code></pre>`;
+        return;
+      }
+
+      arena.style.display = "grid";
+      verifyBox.style.display = "none";
+      const sourceMap = activeTab === "round1" ? (currentRun.proposals || {}) : (currentRun.critiques || {});
+      arena.innerHTML = "";
+      for (const id of ["claude", "codex", "antigravity"]) {
+        const cfgA = appConfig.agents[id];
+        if (!cfgA || !cfgA.enabled) continue;
+        const item = sourceMap[id];
+        const col = document.createElement("div");
+        col.className = `agent-col ${id}`;
+        const meta = item
+          ? `${item.mode.toUpperCase()} · ${item.duration_ms}ms`
+          : (currentRun.status === "RUNNING" ? "思考中..." : "未执行");
+        const bodyHtml = item
+          ? (item.success ? renderMd(item.content) : `<div style="color:var(--danger)">执行失败：${esc(item.error)}</div>`)
+          : `<span class="muted">${currentRun.status === "RUNNING" ? "正在并行执行..." : "本阶段暂无输出"}</span>`;
+        col.innerHTML = `
+          <div class="agent-head">
+            <span>${esc(cfgA.name)}</span>
+            <span class="muted">${esc(meta)}</span>
+          </div>
+          <div class="agent-body md">${bodyHtml}</div>
+        `;
+        arena.appendChild(col);
+      }
+    }
+
+    function setStage(id, cls) {
+      const el = document.getElementById(id);
+      el.className = "stage" + (cls ? " " + cls : "");
+    }
+
+    function attachStream(runId, afterSeq) {
+      if (eventSource) eventSource.close();
+      eventSource = new EventSource(`/api/runs/${runId}/stream?after_seq=${afterSeq}`);
+      const refresh = async () => {
+        const data = await fetchJson(`/api/runs/${runId}`);
+        currentRun = data.run;
+        renderRun();
+      };
+      for (const evType of ["round_started", "proposal_ready", "critique_ready", "verify_finished", "final_decision_ready"]) {
+        eventSource.addEventListener(evType, () => { void refresh(); });
+      }
+      for (const endType of ["council_completed", "council_failed"]) {
+        eventSource.addEventListener(endType, () => {
+          eventSource.close();
+          eventSource = null;
+          document.getElementById("btnStart").disabled = false;
+          void refresh().then(loadHistory);
+        });
+      }
+    }
+
+    document.getElementById("btnStart").onclick = async () => {
+      const prompt = document.getElementById("taskPrompt").value.trim();
+      if (!prompt) return alert("请输入任务需求！");
+      document.getElementById("btnStart").disabled = true;
+      try {
+        const res = await fetchJson("/api/runs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            task_title: document.getElementById("taskTitle").value.trim(),
+            prompt,
+            strategy: document.getElementById("strategy").value,
+            workdir: document.getElementById("workdir").value.trim(),
+            use_worktree: document.getElementById("useWorktree").checked,
+            verify_command: document.getElementById("verifyCmd").value.trim(),
+            judge_id: document.getElementById("judgeId").value,
+          }),
+        });
+        currentRun = res.run;
+        activeTab = "round1";
+        updateTabButtons();
+        renderRun();
+        await loadHistory();
+        attachStream(currentRun.run_id, 0);
+      } catch (e) {
+        alert("启动失败：" + e.message);
+        document.getElementById("btnStart").disabled = false;
+      }
+    };
+
+    document.getElementById("btnNewRun").onclick = () => {
+      if (eventSource) { eventSource.close(); eventSource = null; }
+      currentRun = null;
+      document.getElementById("taskTitle").value = "";
+      document.getElementById("taskPrompt").value = "";
+      document.getElementById("stagebar").style.display = "none";
+      document.getElementById("decisionCard").style.display = "none";
+      document.getElementById("viewTabs").style.display = "none";
+      document.getElementById("btnExportMd").style.display = "none";
+      document.getElementById("arena").innerHTML = "";
+    };
+
+    function updateTabButtons() {
+      document.querySelectorAll(".tab").forEach((b) => {
+        b.classList.toggle("active", b.dataset.tab === activeTab);
+      });
+    }
+    document.querySelectorAll(".tab").forEach((b) => {
+      b.onclick = () => {
+        activeTab = b.dataset.tab;
+        updateTabButtons();
+        renderRun();
+      };
+    });
+
+    document.getElementById("btnCopyDecision").onclick = async () => {
+      if (!currentRun?.final_decision?.content) return;
+      await navigator.clipboard.writeText(currentRun.final_decision.content);
+      const btn = document.getElementById("btnCopyDecision");
+      btn.textContent = "✅ 已复制";
+      setTimeout(() => (btn.textContent = "📋 复制最优方案"), 1500);
+    };
+
+    document.getElementById("btnExportMd").onclick = () => {
+      if (!currentRun) return;
+      window.open(`/api/runs/${currentRun.run_id}/export`, "_blank");
+    };
+
+    function openSettings() {
+      const body = document.getElementById("settingsBody");
+      body.innerHTML = "";
+      for (const id of ["claude", "codex", "antigravity"]) {
+        const a = appConfig.agents[id];
+        const det = detectedEnv[id];
+        const card = document.createElement("div");
+        card.className = "cfg-card";
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${esc(a.name)}</strong>
+            <label style="font-size:12px;"><input type="checkbox" data-k="${id}.enabled" ${a.enabled ? "checked" : ""} style="width:auto;" /> 启用</label>
+          </div>
+          <div class="muted">本机检测：${det?.installed ? "✅ " + esc(det.path) : "⚠️ 未在 PATH 中找到（可填完整路径或改用 API / Mock）"}</div>
+          <label class="field">执行模式
+            <select data-k="${id}.mode">
+              <option value="cli" ${a.mode === "cli" ? "selected" : ""}>CLI（调用本地命令行）</option>
+              <option value="api" ${a.mode === "api" ? "selected" : ""}>API（OpenAI 兼容接口）</option>
+              <option value="mock" ${a.mode === "mock" ? "selected" : ""}>Mock（离线演示模式）</option>
+            </select>
+          </label>
+          <label class="field">CLI 命令模板（默认经 stdin 传 Prompt，避免 Windows 命令行长度限制）
+            <input data-k="${id}.cli_command" value="${esc(a.cli_command)}" />
+          </label>
+          <div class="row">
+            <label class="field" style="flex:1;">API Base URL
+              <input data-k="${id}.api_base_url" value="${esc(a.api_base_url)}" />
+            </label>
+            <label class="field" style="flex:1;">API Model
+              <input data-k="${id}.api_model" value="${esc(a.api_model)}" />
+            </label>
+          </div>
+          <label class="field">API Key（仅存本机 ~/.tricouncil/config.json）
+            <input type="password" data-k="${id}.api_key" value="${esc(a.api_key)}" placeholder="sk-..." />
+          </label>
+        `;
+        body.appendChild(card);
+      }
+      document.getElementById("settingsDrawer").classList.add("open");
+    }
+
+    document.getElementById("btnOpenSettings").onclick = openSettings;
+    document.getElementById("btnTopSettings").onclick = openSettings;
+    document.getElementById("btnCloseSettings").onclick = () => {
+      document.getElementById("settingsDrawer").classList.remove("open");
+    };
+
+    document.getElementById("btnSaveSettings").onclick = async () => {
+      const updated = structuredClone(appConfig);
+      document.querySelectorAll("#settingsBody [data-k]").forEach((el) => {
+        const [aid, field] = el.dataset.k.split(".");
+        updated.agents[aid][field] = el.type === "checkbox" ? el.checked : el.value;
+      });
+      updated.default_workdir = document.getElementById("workdir").value.trim();
+      updated.default_judge = document.getElementById("judgeId").value;
+      const res = await fetchJson("/api/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updated),
+      });
+      appConfig = res.config;
+      renderPills();
+      document.getElementById("settingsDrawer").classList.remove("open");
+    };
+
+    void init();
+  </script>
+</body>
+</html>
